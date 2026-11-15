@@ -1,23 +1,35 @@
 using System.Net;
 using System.Net.Sockets;
+using ChatCommon;
 
 namespace ChatServer;
 
 /// <summary>
-/// Sohbet sunucusu. TcpListener ile belirtilen portu dinler ve gelen istemcileri kabul eder.
-/// Form bilmez; olan biteni Log olayıyla bildirir.
+/// Sohbet sunucusu. TcpListener ile belirtilen portu dinler, gelen istemcileri kabul eder
+/// ve bir istemciden gelen mesajı diğer istemcilere dağıtır.
+/// Form bilmez; olan biteni Log ve ClientsChanged olaylarıyla bildirir.
 /// </summary>
+/// <remarks>
+/// Start() formdan (arayüz iş parçacığından) çağrılır. await'ten sonra kod yine arayüz
+/// iş parçacığında devam ettiği için _clients listesine aynı anda iki yerden erişilmez
+/// ve olaylar formda Invoke gerekmeden kullanılabilir.
+/// </remarks>
 public class TcpChatServer
 {
     private TcpListener? _listener;
-    private readonly List<TcpClient> _clients = new List<TcpClient>();
+    private readonly List<ConnectedClient> _clients = new List<ConnectedClient>();
 
     public bool IsRunning { get; private set; }
     public int Port { get; private set; }
-    public int ClientCount => _clients.Count;
+
+    /// <summary>Kullanıcı adı belli olan (Join göndermiş) istemciler.</summary>
+    public List<ConnectedClient> Clients => _clients.Where(c => c.UserName != "").ToList();
 
     /// <summary>Sunucu kayıt (log) satırı ürettiğinde tetiklenir.</summary>
     public event Action<string>? Log;
+
+    /// <summary>Bir istemci katıldığında veya ayrıldığında tetiklenir.</summary>
+    public event Action? ClientsChanged;
 
     /// <summary>
     /// Sunucuyu başlatır. Port kullanımdaysa SocketException fırlatır (form yakalar).
@@ -46,11 +58,12 @@ public class TcpChatServer
         IsRunning = false;
         _listener?.Stop();
 
-        foreach (TcpClient client in _clients)
+        foreach (ConnectedClient client in _clients)
             client.Close();
         _clients.Clear();
 
         WriteLog("Sunucu durduruldu.");
+        ClientsChanged?.Invoke();
     }
 
     /// <summary>
@@ -60,10 +73,10 @@ public class TcpChatServer
     {
         while (IsRunning)
         {
-            TcpClient client;
+            TcpClient tcp;
             try
             {
-                client = await _listener!.AcceptTcpClientAsync();
+                tcp = await _listener!.AcceptTcpClientAsync();
             }
             catch (Exception)
             {
@@ -71,9 +84,105 @@ public class TcpChatServer
                 break;
             }
 
+            var client = new ConnectedClient(tcp);
             _clients.Add(client);
-            WriteLog("Yeni bağlantı: " + client.Client.RemoteEndPoint);
+            WriteLog("Yeni bağlantı: " + client.Address);
+
+            // Her istemci kendi okuma döngüsünde dinlenir; burada beklemeden sıradakini kabul ederiz.
+            _ = HandleClientAsync(client);
         }
+    }
+
+    /// <summary>Bir istemciden gelen mesajları bağlantı kapanana kadar okur.</summary>
+    private async Task HandleClientAsync(ConnectedClient client)
+    {
+        try
+        {
+            while (true)
+            {
+                ChatMessage? message = await client.Stream.ReadAsync();
+                if (message == null || message.Type == MessageType.Leave)
+                    break;
+
+                await ProcessMessageAsync(client, message);
+            }
+        }
+        catch (IOException)
+        {
+            // İstemci programı aniden kapandı veya bağlantı koptu.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Sunucu durdurulurken bağlantı kapatıldı.
+        }
+
+        await RemoveClientAsync(client);
+    }
+
+    private async Task ProcessMessageAsync(ConnectedClient client, ChatMessage message)
+    {
+        switch (message.Type)
+        {
+            case MessageType.Join:
+                client.UserName = message.From.Trim();
+                WriteLog($"{client.UserName} katıldı ({client.Address}).");
+                await BroadcastAsync(new ChatMessage(MessageType.System, "", $"{client.UserName} sohbete katıldı."));
+                await SendUserListAsync();
+                ClientsChanged?.Invoke();
+                break;
+
+            case MessageType.Text:
+                // Gönderen adı ve zamanı sunucu belirler, istemcinin yazdığına güvenilmez.
+                message.From = client.UserName;
+                message.Time = DateTime.Now;
+                WriteLog($"{message.From}: {message.Text}");
+                await BroadcastAsync(message);
+                break;
+        }
+    }
+
+    private async Task RemoveClientAsync(ConnectedClient client)
+    {
+        if (!_clients.Remove(client))
+            return;   // zaten çıkarılmış (ör. sunucu durduruldu)
+
+        client.Close();
+
+        if (client.UserName != "")
+        {
+            WriteLog($"{client.UserName} ayrıldı.");
+            await BroadcastAsync(new ChatMessage(MessageType.System, "", $"{client.UserName} sohbetten ayrıldı."));
+            await SendUserListAsync();
+        }
+        else
+        {
+            WriteLog("Bağlantı kapandı: " + client.Address);
+        }
+
+        ClientsChanged?.Invoke();
+    }
+
+    /// <summary>Mesajı adı belli olan tüm istemcilere gönderir.</summary>
+    private async Task BroadcastAsync(ChatMessage message)
+    {
+        foreach (ConnectedClient client in Clients)
+        {
+            try
+            {
+                await client.SendAsync(message);
+            }
+            catch (Exception)
+            {
+                // Bu istemcinin bağlantısı kopmuş; kendi okuma döngüsü onu listeden çıkaracak.
+            }
+        }
+    }
+
+    /// <summary>Çevrimiçi kullanıcı adlarını alt alta yazıp herkese gönderir.</summary>
+    private Task SendUserListAsync()
+    {
+        string names = string.Join("\n", Clients.Select(c => c.UserName));
+        return BroadcastAsync(new ChatMessage(MessageType.UserList, "", names));
     }
 
     private void WriteLog(string text)

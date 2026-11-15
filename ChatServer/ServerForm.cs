@@ -16,7 +16,9 @@ public partial class ServerForm : Form
 
         txtPort.Text = MessageProtocol.DefaultPort.ToString();
         _server.Log += AddLog;
+        _server.ClientsChanged += UpdateClientList;
         UpdateStatus();
+        UpdateClientList();
     }
 
     private void btnStart_Click(object? sender, EventArgs e)
@@ -56,6 +58,15 @@ public partial class ServerForm : Form
     {
         lstLog.Items.Add(line);
         lstLog.TopIndex = lstLog.Items.Count - 1;   // en alta kaydır
+    }
+
+    private void UpdateClientList()
+    {
+        lstClients.Items.Clear();
+        foreach (ConnectedClient client in _server.Clients)
+            lstClients.Items.Add(client);
+
+        lblClients.Text = $"Bağlı istemciler ({lstClients.Items.Count}):";
     }
 
     /// <summary>Butonları ve durum etiketini sunucunun durumuna göre ayarlar.</summary>
