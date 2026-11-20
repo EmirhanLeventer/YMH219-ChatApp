@@ -18,11 +18,15 @@ public class ConnectedClient
     /// <summary>İstemcinin IP adresi ve portu, ör: 127.0.0.1:52344</summary>
     public string Address { get; }
 
+    /// <summary>Sunucuya bağlandığı an.</summary>
+    public DateTime ConnectedAt { get; }
+
     public ConnectedClient(TcpClient tcp)
     {
         _tcp = tcp;
         Stream = new MessageStream(tcp.GetStream());
         Address = tcp.Client.RemoteEndPoint?.ToString() ?? "?";
+        ConnectedAt = DateTime.Now;
     }
 
     public Task SendAsync(ChatMessage message)
@@ -38,6 +42,6 @@ public class ConnectedClient
     /// <summary>Sunucu penceresindeki listede görünecek hâli.</summary>
     public override string ToString()
     {
-        return $"{UserName} ({Address})";
+        return $"{UserName} - {Address} - {ConnectedAt:HH:mm:ss}";
     }
 }

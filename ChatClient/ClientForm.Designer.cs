@@ -38,6 +38,8 @@ partial class ClientForm
         btnDisconnect = new Button();
         lblStatus = new Label();
         lstMessages = new ListBox();
+        lblUsers = new Label();
+        lstUsers = new ListBox();
         txtMessage = new TextBox();
         btnSend = new Button();
         SuspendLayout();
@@ -120,8 +122,25 @@ partial class ClientForm
         lstMessages.IntegralHeight = false;
         lstMessages.Location = new Point(12, 76);
         lstMessages.Name = "lstMessages";
-        lstMessages.Size = new Size(696, 330);
+        lstMessages.Size = new Size(520, 330);
         lstMessages.TabIndex = 5;
+        //
+        // lblUsers
+        //
+        lblUsers.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        lblUsers.AutoSize = true;
+        lblUsers.Location = new Point(544, 56);
+        lblUsers.Name = "lblUsers";
+        lblUsers.Text = "Çevrimiçi (0):";
+        //
+        // lstUsers
+        //
+        lstUsers.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
+        lstUsers.IntegralHeight = false;
+        lstUsers.Location = new Point(544, 76);
+        lstUsers.Name = "lstUsers";
+        lstUsers.Size = new Size(164, 330);
+        lstUsers.TabIndex = 8;
         //
         // txtMessage
         //
@@ -145,6 +164,7 @@ partial class ClientForm
         //
         // ClientForm
         //
+        AcceptButton = btnSend;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(720, 456);
@@ -158,6 +178,8 @@ partial class ClientForm
         Controls.Add(btnDisconnect);
         Controls.Add(lblStatus);
         Controls.Add(lstMessages);
+        Controls.Add(lblUsers);
+        Controls.Add(lstUsers);
         Controls.Add(txtMessage);
         Controls.Add(btnSend);
         MinimumSize = new Size(736, 360);
@@ -181,6 +203,8 @@ partial class ClientForm
     private Button btnDisconnect;
     private Label lblStatus;
     private ListBox lstMessages;
+    private Label lblUsers;
+    private ListBox lstUsers;
     private TextBox txtMessage;
     private Button btnSend;
 }

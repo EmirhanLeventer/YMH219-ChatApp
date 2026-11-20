@@ -66,6 +66,7 @@ public partial class ServerForm : Form
         foreach (ConnectedClient client in _server.Clients)
             lstClients.Items.Add(client);
 
+        // Her satır: kullanıcı adı - IP:port - bağlanma saati
         lblClients.Text = $"Bağlı istemciler ({lstClients.Items.Count}):";
     }
 

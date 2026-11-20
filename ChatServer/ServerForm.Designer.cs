@@ -95,14 +95,14 @@ partial class ServerForm
         lstLog.IntegralHeight = false;
         lstLog.Location = new Point(12, 72);
         lstLog.Name = "lstLog";
-        lstLog.Size = new Size(470, 366);
+        lstLog.Size = new Size(420, 366);
         lstLog.TabIndex = 3;
         //
         // lblClients
         //
         lblClients.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         lblClients.AutoSize = true;
-        lblClients.Location = new Point(494, 52);
+        lblClients.Location = new Point(444, 52);
         lblClients.Name = "lblClients";
         lblClients.Text = "Bağlı istemciler:";
         //
@@ -110,9 +110,9 @@ partial class ServerForm
         //
         lstClients.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
         lstClients.IntegralHeight = false;
-        lstClients.Location = new Point(494, 72);
+        lstClients.Location = new Point(444, 72);
         lstClients.Name = "lstClients";
-        lstClients.Size = new Size(178, 366);
+        lstClients.Size = new Size(228, 366);
         lstClients.TabIndex = 4;
         //
         // ServerForm

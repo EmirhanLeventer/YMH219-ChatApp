@@ -52,6 +52,7 @@ public partial class ClientForm : Form
     {
         await _connection.DisconnectAsync();
         AddLine($"[{DateTime.Now:HH:mm:ss}] * Bağlantı kesildi.");
+        UpdateUserList("");
         UpdateStatus();
     }
 
@@ -68,13 +69,27 @@ public partial class ClientForm : Form
 
     private void Connection_MessageReceived(ChatMessage message)
     {
-        AddLine(message.ToString());
+        if (message.Type == MessageType.UserList)
+            UpdateUserList(message.Text);
+        else
+            AddLine(message.ToString());
     }
 
     private void Connection_ConnectionLost()
     {
         AddLine($"[{DateTime.Now:HH:mm:ss}] * Sunucu bağlantısı koptu.");
+        UpdateUserList("");
         UpdateStatus();
+    }
+
+    /// <summary>Sunucu kullanıcı adlarını alt alta (\n ile ayrılmış) gönderir.</summary>
+    private void UpdateUserList(string names)
+    {
+        lstUsers.Items.Clear();
+        foreach (string name in names.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            lstUsers.Items.Add(name);
+
+        lblUsers.Text = $"Çevrimiçi ({lstUsers.Items.Count}):";
     }
 
     private async void ClientForm_FormClosing(object? sender, FormClosingEventArgs e)
