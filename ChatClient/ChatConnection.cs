@@ -21,14 +21,26 @@ public class ChatConnection
     /// <summary>Bağlantı kullanıcı istemeden koptuğunda tetiklenir.</summary>
     public event Action? ConnectionLost;
 
+    /// <summary>Sunucu bu süre içinde cevap vermezse bağlanma denemesi iptal edilir.</summary>
+    private const int ConnectTimeoutSeconds = 5;
+
     /// <summary>
     /// Sunucuya bağlanır ve kullanıcı adını bildirir.
-    /// Sunucu kapalıysa SocketException fırlatır (form yakalar).
+    /// Sunucu kapalıysa SocketException, cevap vermezse OperationCanceledException fırlatır (form yakalar).
     /// </summary>
     public async Task ConnectAsync(string host, int port, string userName)
     {
         _tcp = new TcpClient();
-        await _tcp.ConnectAsync(host, port);
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(ConnectTimeoutSeconds));
+            await _tcp.ConnectAsync(host, port, timeout.Token);
+        }
+        catch (Exception)
+        {
+            _tcp.Close();   // yarım kalan bağlantıyı bırak, hatayı forma ilet
+            throw;
+        }
 
         _stream = new MessageStream(_tcp.GetStream());
         UserName = userName;

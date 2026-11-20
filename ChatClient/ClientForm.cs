@@ -10,6 +10,9 @@ public partial class ClientForm : Form
 {
     private readonly ChatConnection _connection = new ChatConnection();
 
+    /// <summary>Bağlanma denemesi sürerken true (butonlar kilitlenir).</summary>
+    private bool _isConnecting;
+
     public ClientForm()
     {
         InitializeComponent();
@@ -27,12 +30,27 @@ public partial class ClientForm : Form
         string host = txtHost.Text.Trim();
         string userName = txtUserName.Text.Trim();
 
-        if (!int.TryParse(txtPort.Text, out int port))
+        // Önce girilen bilgiler kontrol edilir.
+        string? error = null;
+        if (host == "")
+            error = "Sunucu adresi boş olamaz.";
+        else if (!int.TryParse(txtPort.Text, out int p) || p < 1 || p > 65535)
+            error = "Port 1 ile 65535 arasında bir sayı olmalıdır.";
+        else if (userName == "")
+            error = "Lütfen bir kullanıcı adı girin.";
+
+        if (error != null)
         {
-            MessageBox.Show("Port bir sayı olmalıdır.", "Geçersiz port",
+            MessageBox.Show(error, "Eksik veya hatalı bilgi",
                             MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+
+        int port = int.Parse(txtPort.Text);
+
+        // Bağlanma birkaç saniye sürebilir; bu sırada butona tekrar basılamasın.
+        _isConnecting = true;
+        UpdateStatus();
 
         try
         {
@@ -41,10 +59,15 @@ public partial class ClientForm : Form
         }
         catch (SocketException ex)
         {
-            MessageBox.Show("Sunucuya bağlanılamadı: " + ex.Message, "Bağlantı hatası",
-                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ShowError("Sunucuya bağlanılamadı. Sunucunun açık olduğundan ve adres/portun doğru olduğundan emin olun.\n\n"
+                      + ex.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowError("Sunucu cevap vermedi (zaman aşımı). Adresi kontrol edin.");
         }
 
+        _isConnecting = false;
         UpdateStatus();
     }
 
@@ -62,22 +85,42 @@ public partial class ClientForm : Form
         if (text == "")
             return;
 
-        await _connection.SendTextAsync(text);
-        txtMessage.Clear();
+        try
+        {
+            await _connection.SendTextAsync(text);
+            txtMessage.Clear();
+        }
+        catch (IOException)
+        {
+            // Bağlantı koptuysa okuma döngüsü de bunu fark edip ConnectionLost'u tetikler.
+            ShowError("Mesaj gönderilemedi, sunucu bağlantısı kopmuş olabilir.");
+        }
+        catch (ObjectDisposedException)
+        {
+            ShowError("Mesaj gönderilemedi, bağlantı kapalı.");
+        }
+
         txtMessage.Focus();
     }
 
     private void Connection_MessageReceived(ChatMessage message)
     {
         if (message.Type == MessageType.UserList)
+        {
             UpdateUserList(message.Text);
-        else
-            AddLine(message.ToString());
+            return;
+        }
+
+        AddLine(message.ToString());
+
+        // Sunucu hata gönderdiyse (ör. kullanıcı adı alınmış) ayrıca pencereyle bildirilir.
+        if (message.Type == MessageType.Error)
+            ShowError(message.Text);
     }
 
     private void Connection_ConnectionLost()
     {
-        AddLine($"[{DateTime.Now:HH:mm:ss}] * Sunucu bağlantısı koptu.");
+        AddLine($"[{DateTime.Now:HH:mm:ss}] * Sunucu bağlantısı kapandı.");
         UpdateUserList("");
         UpdateStatus();
     }
@@ -97,6 +140,11 @@ public partial class ClientForm : Form
         await _connection.DisconnectAsync();
     }
 
+    private void ShowError(string text)
+    {
+        MessageBox.Show(text, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
     private void AddLine(string line)
     {
         lstMessages.Items.Add(line);
@@ -107,16 +155,22 @@ public partial class ClientForm : Form
     private void UpdateStatus()
     {
         bool connected = _connection.IsConnected;
+        bool canEdit = !connected && !_isConnecting;
 
-        btnConnect.Enabled = !connected;
+        btnConnect.Enabled = canEdit;
         btnDisconnect.Enabled = connected;
         btnSend.Enabled = connected;
         txtMessage.Enabled = connected;
-        txtHost.Enabled = !connected;
-        txtPort.Enabled = !connected;
-        txtUserName.Enabled = !connected;
+        txtHost.Enabled = canEdit;
+        txtPort.Enabled = canEdit;
+        txtUserName.Enabled = canEdit;
 
-        if (connected)
+        if (_isConnecting)
+        {
+            lblStatus.Text = "● BAĞLANIYOR...";
+            lblStatus.ForeColor = Color.DarkOrange;
+        }
+        else if (connected)
         {
             lblStatus.Text = $"● BAĞLI ({_connection.UserName})";
             lblStatus.ForeColor = Color.ForestGreen;

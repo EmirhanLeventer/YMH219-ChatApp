@@ -124,7 +124,20 @@ public class TcpChatServer
         switch (message.Type)
         {
             case MessageType.Join:
-                client.UserName = message.From.Trim();
+                if (client.UserName != "")
+                    break;   // zaten katılmış
+
+                string name = message.From.Trim();
+                string? error = CheckUserName(name);
+                if (error != null)
+                {
+                    WriteLog($"Katılma reddedildi ({client.Address}): {error}");
+                    await client.SendAsync(new ChatMessage(MessageType.Error, "", error));
+                    client.Close();   // okuma döngüsü biter, istemci listeden çıkar
+                    break;
+                }
+
+                client.UserName = name;
                 WriteLog($"{client.UserName} katıldı ({client.Address}).");
                 await BroadcastAsync(new ChatMessage(MessageType.System, "", $"{client.UserName} sohbete katıldı."));
                 await SendUserListAsync();
@@ -132,6 +145,9 @@ public class TcpChatServer
                 break;
 
             case MessageType.Text:
+                if (client.UserName == "" || message.Text.Trim() == "")
+                    break;   // katılmadan veya boş mesaj gönderilemez
+
                 // Gönderen adı ve zamanı sunucu belirler, istemcinin yazdığına güvenilmez.
                 message.From = client.UserName;
                 message.Time = DateTime.Now;
@@ -139,6 +155,22 @@ public class TcpChatServer
                 await BroadcastAsync(message);
                 break;
         }
+    }
+
+    /// <summary>Kullanıcı adı uygunsa null, değilse hata metnini döndürür.</summary>
+    private string? CheckUserName(string name)
+    {
+        if (name == "")
+            return "Kullanıcı adı boş olamaz.";
+
+        if (name.Length > 20)
+            return "Kullanıcı adı en fazla 20 karakter olabilir.";
+
+        // Büyük/küçük harf farkı önemsiz: "ali" ile "Ali" aynı kabul edilir.
+        if (Clients.Any(c => c.UserName.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return $"\"{name}\" kullanıcı adı zaten kullanılıyor.";
+
+        return null;
     }
 
     private async Task RemoveClientAsync(ConnectedClient client)
