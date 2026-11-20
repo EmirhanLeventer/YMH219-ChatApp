@@ -1,0 +1,98 @@
+using System.Net.Sockets;
+using ChatCommon;
+
+namespace ChatClient;
+
+/// <summary>
+/// İstemcinin sunucuyla olan bağlantısı: bağlanma, mesaj gönderme, mesaj dinleme ve bağlantıyı kesme.
+/// Form bilmez; gelen mesajları MessageReceived olayıyla bildirir.
+/// </summary>
+public class ChatConnection
+{
+    private TcpClient? _tcp;
+    private MessageStream? _stream;
+
+    public bool IsConnected { get; private set; }
+    public string UserName { get; private set; } = "";
+
+    /// <summary>Sunucudan bir mesaj geldiğinde tetiklenir.</summary>
+    public event Action<ChatMessage>? MessageReceived;
+
+    /// <summary>Bağlantı kullanıcı istemeden koptuğunda tetiklenir.</summary>
+    public event Action? ConnectionLost;
+
+    /// <summary>
+    /// Sunucuya bağlanır ve kullanıcı adını bildirir.
+    /// Sunucu kapalıysa SocketException fırlatır (form yakalar).
+    /// </summary>
+    public async Task ConnectAsync(string host, int port, string userName)
+    {
+        _tcp = new TcpClient();
+        await _tcp.ConnectAsync(host, port);
+
+        _stream = new MessageStream(_tcp.GetStream());
+        UserName = userName;
+        IsConnected = true;
+
+        await _stream.SendAsync(new ChatMessage(MessageType.Join, userName, ""));
+
+        // Gelen mesajları dinleyen döngü arka planda çalışır.
+        _ = ReceiveLoopAsync();
+    }
+
+    public async Task SendTextAsync(string text)
+    {
+        if (!IsConnected || _stream == null)
+            return;
+
+        await _stream.SendAsync(new ChatMessage(MessageType.Text, UserName, text));
+    }
+
+    /// <summary>Sunucuya ayrıldığını bildirir ve bağlantıyı kapatır.</summary>
+    public async Task DisconnectAsync()
+    {
+        if (!IsConnected || _stream == null)
+            return;
+
+        IsConnected = false;   // önce false: okuma döngüsü bunu "kopma" sanmasın
+        try
+        {
+            await _stream.SendAsync(new ChatMessage(MessageType.Leave, UserName, ""));
+        }
+        catch (Exception)
+        {
+            // Bağlantı zaten kopmuşsa ayrılma mesajı gönderilemez, önemli değil.
+        }
+        _tcp?.Close();
+    }
+
+    private async Task ReceiveLoopAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                ChatMessage? message = await _stream!.ReadAsync();
+                if (message == null)
+                    break;   // sunucu bağlantıyı kapattı
+
+                MessageReceived?.Invoke(message);
+            }
+        }
+        catch (IOException)
+        {
+            // Bağlantı koptu.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Kullanıcı "Bağlantıyı Kes" dedi, bağlantı kapatıldı.
+        }
+
+        if (IsConnected)
+        {
+            IsConnected = false;
+            _tcp?.Close();
+            ConnectionLost?.Invoke();
+        }
+    }
+}
