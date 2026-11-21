@@ -68,6 +68,12 @@ public partial class ClientForm : Form
         {
             ShowError("Sunucu cevap vermedi (zaman aşımı). Adresi kontrol edin.");
         }
+        catch (IOException ex)
+        {
+            // Bağlandıktan hemen sonra kullanıcı adı gönderilirken bağlantı koparsa
+            await _connection.DisconnectAsync();
+            ShowError("Bağlantı kuruldu ama sunucu bağlantıyı kapattı: " + ex.Message);
+        }
 
         _isConnecting = false;
         UpdateStatus();

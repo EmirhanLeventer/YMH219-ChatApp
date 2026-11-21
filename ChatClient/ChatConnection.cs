@@ -49,7 +49,8 @@ public class ChatConnection
         await _stream.SendAsync(new ChatMessage(MessageType.Join, userName, ""));
 
         // Gelen mesajları dinleyen döngü arka planda çalışır.
-        _ = ReceiveLoopAsync();
+        // Hangi bağlantıyı dinlediğini bilsin diye bağlantı nesneleri parametre olarak verilir.
+        _ = ReceiveLoopAsync(_tcp, _stream);
     }
 
     public async Task SendTextAsync(string text)
@@ -89,13 +90,13 @@ public class ChatConnection
         _tcp?.Close();
     }
 
-    private async Task ReceiveLoopAsync()
+    private async Task ReceiveLoopAsync(TcpClient tcp, MessageStream stream)
     {
         try
         {
             while (true)
             {
-                ChatMessage? message = await _stream!.ReadAsync();
+                ChatMessage? message = await stream.ReadAsync();
                 if (message == null)
                     break;   // sunucu bağlantıyı kapattı
 
@@ -111,10 +112,12 @@ public class ChatConnection
             // Kullanıcı "Bağlantıyı Kes" dedi, bağlantı kapatıldı.
         }
 
-        if (IsConnected)
+        // Kullanıcı bağlantıyı kesip hemen yeniden bağlandıysa bu döngü ESKİ bağlantıya aittir;
+        // yeni bağlantıya dokunmamalı. Bu yüzden _tcp hâlâ bu döngünün bağlantısı mı diye bakılır.
+        if (IsConnected && _tcp == tcp)
         {
             IsConnected = false;
-            _tcp?.Close();
+            tcp.Close();
             ConnectionLost?.Invoke();
         }
     }
