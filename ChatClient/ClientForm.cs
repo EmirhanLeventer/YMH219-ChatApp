@@ -8,6 +8,8 @@ namespace ChatClient;
 /// </summary>
 public partial class ClientForm : Form
 {
+    private const string EveryoneText = "Herkes";
+
     private readonly ChatConnection _connection = new ChatConnection();
 
     /// <summary>Bağlanma denemesi sürerken true (butonlar kilitlenir).</summary>
@@ -87,7 +89,12 @@ public partial class ClientForm : Form
 
         try
         {
-            await _connection.SendTextAsync(text);
+            // Alıcı listesinde ilk seçenek "Herkes"; başka biri seçiliyse özel mesaj gönderilir.
+            if (cmbTarget.SelectedIndex > 0)
+                await _connection.SendPrivateAsync(cmbTarget.Text, text);
+            else
+                await _connection.SendTextAsync(text);
+
             txtMessage.Clear();
         }
         catch (IOException)
@@ -133,6 +140,20 @@ public partial class ClientForm : Form
             lstUsers.Items.Add(name);
 
         lblUsers.Text = $"Çevrimiçi ({lstUsers.Items.Count}):";
+
+        // Alıcı listesi: "Herkes" + kendimiz hariç diğer kullanıcılar.
+        // Seçili kişi hâlâ çevrimiçiyse seçim korunur.
+        string selected = cmbTarget.Text;
+        cmbTarget.Items.Clear();
+        cmbTarget.Items.Add(EveryoneText);
+        foreach (string name in lstUsers.Items)
+        {
+            if (name != _connection.UserName)
+                cmbTarget.Items.Add(name);
+        }
+
+        int index = cmbTarget.Items.IndexOf(selected);
+        cmbTarget.SelectedIndex = index >= 0 ? index : 0;
     }
 
     private async void ClientForm_FormClosing(object? sender, FormClosingEventArgs e)

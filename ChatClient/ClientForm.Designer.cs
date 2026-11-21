@@ -40,6 +40,8 @@ partial class ClientForm
         lstMessages = new ListBox();
         lblUsers = new Label();
         lstUsers = new ListBox();
+        lblTarget = new Label();
+        cmbTarget = new ComboBox();
         txtMessage = new TextBox();
         btnSend = new Button();
         SuspendLayout();
@@ -142,13 +144,30 @@ partial class ClientForm
         lstUsers.Size = new Size(164, 330);
         lstUsers.TabIndex = 8;
         //
+        // lblTarget
+        //
+        lblTarget.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        lblTarget.AutoSize = true;
+        lblTarget.Location = new Point(12, 421);
+        lblTarget.Name = "lblTarget";
+        lblTarget.Text = "Alıcı:";
+        //
+        // cmbTarget
+        //
+        cmbTarget.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        cmbTarget.DropDownStyle = ComboBoxStyle.DropDownList;
+        cmbTarget.Location = new Point(52, 418);
+        cmbTarget.Name = "cmbTarget";
+        cmbTarget.Size = new Size(120, 23);
+        cmbTarget.TabIndex = 9;
+        //
         // txtMessage
         //
         txtMessage.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        txtMessage.Location = new Point(12, 418);
+        txtMessage.Location = new Point(180, 418);
         txtMessage.MaxLength = 500;
         txtMessage.Name = "txtMessage";
-        txtMessage.Size = new Size(600, 23);
+        txtMessage.Size = new Size(432, 23);
         txtMessage.TabIndex = 6;
         //
         // btnSend
@@ -180,6 +199,8 @@ partial class ClientForm
         Controls.Add(lstMessages);
         Controls.Add(lblUsers);
         Controls.Add(lstUsers);
+        Controls.Add(lblTarget);
+        Controls.Add(cmbTarget);
         Controls.Add(txtMessage);
         Controls.Add(btnSend);
         MinimumSize = new Size(736, 360);
@@ -205,6 +226,8 @@ partial class ClientForm
     private ListBox lstMessages;
     private Label lblUsers;
     private ListBox lstUsers;
+    private Label lblTarget;
+    private ComboBox cmbTarget;
     private TextBox txtMessage;
     private Button btnSend;
 }

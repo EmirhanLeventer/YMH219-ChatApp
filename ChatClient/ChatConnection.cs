@@ -60,6 +60,17 @@ public class ChatConnection
         await _stream.SendAsync(new ChatMessage(MessageType.Text, UserName, text));
     }
 
+    /// <summary>Yalnızca "to" adlı kullanıcıya gidecek özel mesaj gönderir.</summary>
+    public async Task SendPrivateAsync(string to, string text)
+    {
+        if (!IsConnected || _stream == null)
+            return;
+
+        var message = new ChatMessage(MessageType.Private, UserName, text);
+        message.To = to;
+        await _stream.SendAsync(message);
+    }
+
     /// <summary>Sunucuya ayrıldığını bildirir ve bağlantıyı kapatır.</summary>
     public async Task DisconnectAsync()
     {

@@ -154,6 +154,26 @@ public class TcpChatServer
                 WriteLog($"{message.From}: {message.Text}");
                 await BroadcastAsync(message);
                 break;
+
+            case MessageType.Private:
+                if (client.UserName == "" || message.Text.Trim() == "")
+                    break;
+
+                message.From = client.UserName;
+                message.Time = DateTime.Now;
+
+                ConnectedClient? target = Clients.FirstOrDefault(c => c.UserName == message.To);
+                if (target == null)
+                {
+                    await client.SendAsync(new ChatMessage(MessageType.Error, "", $"{message.To} çevrimiçi değil, mesaj iletilemedi."));
+                    break;
+                }
+
+                WriteLog($"(özel) {message.From} -> {message.To}: {message.Text}");
+                await TrySendAsync(target, message);
+                if (target != client)
+                    await TrySendAsync(client, message);   // gönderen de kendi mesajını görsün
+                break;
         }
     }
 
@@ -198,15 +218,21 @@ public class TcpChatServer
     private async Task BroadcastAsync(ChatMessage message)
     {
         foreach (ConnectedClient client in Clients)
+            await TrySendAsync(client, message);
+    }
+
+    /// <summary>
+    /// Mesajı tek bir istemciye gönderir. Gönderilemezse hata fırlatmaz; o istemcinin
+    /// bağlantısı kopmuştur ve kendi okuma döngüsü onu listeden çıkaracaktır.
+    /// </summary>
+    private async Task TrySendAsync(ConnectedClient client, ChatMessage message)
+    {
+        try
         {
-            try
-            {
-                await client.SendAsync(message);
-            }
-            catch (Exception)
-            {
-                // Bu istemcinin bağlantısı kopmuş; kendi okuma döngüsü onu listeden çıkaracak.
-            }
+            await client.SendAsync(message);
+        }
+        catch (Exception)
+        {
         }
     }
 
