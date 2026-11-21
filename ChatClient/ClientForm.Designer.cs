@@ -37,6 +37,7 @@ partial class ClientForm
         btnConnect = new Button();
         btnDisconnect = new Button();
         lblStatus = new Label();
+        btnSaveHistory = new Button();
         lstMessages = new ListBox();
         lblUsers = new Label();
         lstUsers = new ListBox();
@@ -117,6 +118,17 @@ partial class ClientForm
         lblStatus.Name = "lblStatus";
         lblStatus.Text = "● BAĞLI DEĞİL";
         //
+        // btnSaveHistory
+        //
+        btnSaveHistory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnSaveHistory.Location = new Point(410, 45);
+        btnSaveHistory.Name = "btnSaveHistory";
+        btnSaveHistory.Size = new Size(122, 27);
+        btnSaveHistory.TabIndex = 10;
+        btnSaveHistory.Text = "Geçmişi Kaydet";
+        btnSaveHistory.UseVisualStyleBackColor = true;
+        btnSaveHistory.Click += btnSaveHistory_Click;
+        //
         // lstMessages
         //
         lstMessages.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -196,6 +208,7 @@ partial class ClientForm
         Controls.Add(btnConnect);
         Controls.Add(btnDisconnect);
         Controls.Add(lblStatus);
+        Controls.Add(btnSaveHistory);
         Controls.Add(lstMessages);
         Controls.Add(lblUsers);
         Controls.Add(lstUsers);
@@ -223,6 +236,7 @@ partial class ClientForm
     private Button btnConnect;
     private Button btnDisconnect;
     private Label lblStatus;
+    private Button btnSaveHistory;
     private ListBox lstMessages;
     private Label lblUsers;
     private ListBox lstUsers;

@@ -110,6 +110,35 @@ public partial class ClientForm : Form
         txtMessage.Focus();
     }
 
+    private void btnSaveHistory_Click(object? sender, EventArgs e)
+    {
+        if (lstMessages.Items.Count == 0)
+        {
+            MessageBox.Show("Kaydedilecek mesaj yok.", "Bilgi",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dialog = new SaveFileDialog();
+        dialog.Filter = "Metin dosyası (*.txt)|*.txt";
+        dialog.FileName = $"sohbet_{DateTime.Now:yyyyMMdd_HHmm}.txt";
+
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return;
+
+        try
+        {
+            var lines = lstMessages.Items.Cast<string>();
+            ChatHistoryWriter.Save(dialog.FileName, _connection.UserName, lines);
+            MessageBox.Show("Sohbet geçmişi kaydedildi:\n" + dialog.FileName, "Kaydedildi",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            ShowError("Dosya kaydedilemedi: " + ex.Message);
+        }
+    }
+
     private void Connection_MessageReceived(ChatMessage message)
     {
         if (message.Type == MessageType.UserList)
